@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [codex/nas-deploy]
-    paths: ['Dockerfile', 'server.js', 'src/**', 'public/**', 'vite.config.ts', 'scripts/smoke.mjs', '.github/workflows/komodo-bootstrap.yml']
+    paths: ['Dockerfile', 'package.json', 'package-lock.json', 'server.js', 'src/**', 'public/**', 'vite.config.ts', 'scripts/smoke.mjs', '.github/workflows/komodo-bootstrap.yml']
 permissions:
   contents: read
   packages: write
@@ -19,6 +19,8 @@ jobs:
         run: docker build --tag drawing:bootstrap .
       - name: Start an isolated production container
         run: docker run --detach --name drawing-smoke --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=16m --cap-drop ALL --security-opt no-new-privileges:true drawing:bootstrap
+      - name: Check production dependencies for high severity advisories
+        run: docker run --rm --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --cap-drop ALL --security-opt no-new-privileges:true --entrypoint npm drawing:bootstrap audit --omit=dev --audit-level=high --cache /tmp/npm-cache
       - name: Verify HTTP assets and two-client WebSocket collaboration
         run: |
           for attempt in $(seq 1 30); do
