@@ -1,0 +1,12 @@
+{
+  "stack": "drawing",
+  "components": [
+    {
+      "service": "drawing",
+      "key": "KOMODO_DRAWING_IMAGE",
+      "repository": "moyuuuuuuuuuuu/collaborative-drawing-board",
+      "image": "ghcr.io/moyuuuuuuuuuuu/komodo-drawing",
+      "context": "."
+    }
+  ]
+}
