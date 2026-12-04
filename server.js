@@ -1,10 +1,46 @@
 import { Server } from 'socket.io';
 import http from 'http';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import path from 'node:path';
 
-const server = http.createServer();
+const staticDir = process.env.STATIC_DIR ? path.resolve(process.env.STATIC_DIR) : null;
+const mimeTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff': 'font/woff', '.woff2': 'font/woff2' };
+const server = http.createServer(async (req, res) => {
+  try {
+    const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    if (pathname === '/healthz') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end('{"status":"ok"}');
+      return;
+    }
+    if (!staticDir || !['GET', 'HEAD'].includes(req.method)) {
+      res.writeHead(404); res.end(); return;
+    }
+    const filename = path.resolve(staticDir, '.' + (pathname === '/' ? '/index.html' : pathname));
+    if (!filename.startsWith(staticDir + path.sep)) {
+      res.writeHead(403); res.end(); return;
+    }
+    const info = await stat(filename);
+    if (!info.isFile()) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, {
+      'Content-Type': mimeTypes[path.extname(filename)] || 'application/octet-stream',
+      'Content-Length': info.size,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+    });
+    if (req.method === 'HEAD') { res.end(); return; }
+    const stream = createReadStream(filename);
+    stream.on('error', () => res.destroy());
+    stream.pipe(res);
+  } catch {
+    if (!res.headersSent) res.writeHead(404);
+    res.end();
+  }
+});
 const io = new Server(server, {
   cors: {
-    origin: '*',
+    origin: process.env.PUBLIC_ORIGIN || '*',
     methods: ['GET', 'POST']
   }
 });
@@ -112,3 +148,10 @@ server.listen(PORT, '0.0.0.0', () => {
   // 注意：云端部署后，这里打印 localhost 只是个日志，实际访问地址是云平台给你的 URL
   console.log(`Server is reacting on port: ${PORT}`);
 });
+
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.once(signal, () => {
+    io.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 10000).unref();
+  });
+}

@@ -549,9 +549,11 @@ const handleFullscreenChange = () => {
 onMounted(() => {
   document.addEventListener('fullscreenchange', handleFullscreenChange);
 
-  const serverUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+  const serverUrl = import.meta.env.VITE_SOCKET_URL === 'same-origin'
+      ? window.location.origin
+      : import.meta.env.VITE_SOCKET_URL || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
       ? 'http://localhost:3001'
-      : 'https://collaborative-drawing-board-8e6n.onrender.com'; // 替换成你真实的后端云服务地址
+      : 'https://collaborative-drawing-board-8e6n.onrender.com');
 
 // 提示：生产环境必须用 https:// (对于 Socket.IO 对应的是 wss)
   socket = io(serverUrl, {
